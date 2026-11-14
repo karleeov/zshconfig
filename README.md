@@ -23,6 +23,7 @@ Single source of truth lives here; two scripts push configs into place.
 | `skills/chef-knife-roll/` | Shared cross-agent routing, domain workflows, and scope validator |
 | `knife-roll/` | Dry-runnable CLI profiles, scoped recon wrapper, scope example |
 | `docs/knife-roll.md` | Apply guide, operating model, profiles, hardening roadmap |
+| `docs/agent-arena.md` | Agent bakeoff workflow: Herdr + pi subagents, model pools, daily use |
 | `git/config` | Shared git config (delta pager, aliases, ghq root) → `~/.config/git/config` |
 | `mise/config.toml` | Global tool versions (node/python/rust/go/ghq) — installed by mise on first shell start |
 | `.github/workflows/gitleaks.yml` | CI: secrets scanning on every push/PR |
