@@ -94,3 +94,5 @@ if (Get-Command fastfetch -ErrorAction SilentlyContinue) {
         function fetch { fastfetch }
     }
 }
+
+if (Get-Command git-wt -ErrorAction SilentlyContinue) { Invoke-Expression (& git-wt config shell init powershell | Out-String) }
