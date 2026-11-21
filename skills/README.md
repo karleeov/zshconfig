@@ -29,6 +29,7 @@ code review, bug-hunt/recon, diagrams). The full catalogs live upstream:
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) @ `f2496ac` | MIT |
 | `brave-search`, `browser-tools`, `youtube-transcript`, `vscode`, `transcribe` | [badlogic/pi-skills](https://github.com/badlogic/pi-skills) @ `90bb51c` | MIT |
 | `pdf`, `docx`, `xlsx`, `pptx` | [anthropics/skills](https://github.com/anthropics/skills) @ `2c5958e` | bundled `LICENSE.txt` per skill |
+| `pxpipe` | thin local wrapper for [teamchong/pxpipe](https://github.com/teamchong/pxpipe) @ `05809cb9` (CLI installed from `npm-packages.txt`) | MIT |
 
 Vendored 2026-11-11 / 2026-11-12.
 
@@ -40,6 +41,7 @@ Vendored 2026-11-11 / 2026-11-12.
 - **diagram-design** — publication-grade diagrams (60+ types) as self-contained HTML; vendored *complete* because its SKILL.md references its own `assets/` examples.
 - **pi-skills picks** (`brave-search`, `browser-tools`, `youtube-transcript`, `vscode`, `transcribe`) — everyday agent helpers from pi's official collection: web search/extract, Chrome DevTools automation, YouTube transcripts, VS Code diffing, Groq transcription. First-use setup (the agent walks through it): `brave-search` / `browser-tools` / `youtube-transcript` need `npm install` inside the skill dir; `browser-tools` also needs Chrome; `transcribe` needs `curl` + a Groq API key (env var only — never stored in this repo); `vscode` needs VS Code with the `code` CLI on PATH.
 - **anthropic document skills** (`pdf`, `docx`, `xlsx`, `pptx`) — reading/editing Office + PDF files with bundled OOXML tooling (that's why they're the biggest dirs); each dir carries its own `LICENSE.txt`. Pairs with OfficeCLI from the winget manifest.
+- **pxpipe** — not an upstream skill but a usage wrapper for the pxpipe CLI (local proxy that images bulky request context to cut input tokens): teaches agents when to `pxpipe warp` a session, how to read the dashboard/kill switch, and which models read dense renders well.
 
 ## Updating a vendored skill
 

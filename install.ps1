@@ -39,6 +39,38 @@ if ((Test-Path $marker) -and ((Get-Content $marker -ErrorAction SilentlyContinue
     Set-Content -Path $marker -Value $newHash
 }
 
+# Global npm CLI tools (npm-packages.txt) - hash-guarded the same way.
+# Node may have landed this run via winget, so resolve npm beyond the stale PATH;
+# if it still is not there, skip without writing the marker (next run retries).
+$npmList = Join-Path $repo 'npm-packages.txt'
+$npmMarker = Join-Path $markerDir 'npm-packages.sha256'
+$npmHash = (Get-FileHash -Algorithm SHA256 $npmList).Hash
+if ((Test-Path $npmMarker) -and ((Get-Content $npmMarker -ErrorAction SilentlyContinue) -eq $npmHash)) {
+    Write-Host "npm packages unchanged since last run - skipping"
+} else {
+    $npm = (Get-Command npm -ErrorAction SilentlyContinue).Source
+    if (-not $npm) {
+        $npm = Join-Path $env:ProgramFiles 'nodejs\npm.cmd'
+        if (-not (Test-Path $npm)) { $npm = $null }
+    }
+    if ($npm) {
+        $pkgs = Get-Content $npmList | ForEach-Object { ($_ -split '#', 2)[0].Trim() } | Where-Object { $_ }
+        $failed = @()
+        foreach ($p in $pkgs) {
+            Write-Host "==> npm install -g $p"
+            & $npm install -g $p
+            if ($LASTEXITCODE -ne 0) { Write-Warning "failed: $p (npm exit $LASTEXITCODE)"; $failed += $p }
+        }
+        if ($failed.Count -gt 0) {
+            throw "npm failed for: $($failed -join ', '). Fix these packages and re-run; the hash marker was not written."
+        }
+        New-Item -ItemType Directory -Path $markerDir -Force | Out-Null
+        Set-Content -Path $npmMarker -Value $npmHash
+    } else {
+        Write-Host 'node/npm not on PATH yet - skipping npm packages (marker not written; re-run after node is installed)' -ForegroundColor Yellow
+    }
+}
+
 Write-Host ''
 Write-Host '==> applying configs (deploy.ps1)'
 # deploy.ps1 requires pwsh 7; this script may run on 5.1, whose PATH predates a just-installed pwsh.

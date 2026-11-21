@@ -1,0 +1,6 @@
+# Global npm CLI tools — consumed by install.ps1 (Windows) / install.sh (WSL).
+# Hash-guarded like winget-packages.txt / apt-packages.txt: unchanged lists skip.
+# Needs Node >= 20.19: Windows via winget (OpenJS.NodeJS.LTS), WSL via mise
+# (node=lts, provisioned on first shell start — re-run install.sh if it skips).
+# Usage skill: skills/pxpipe (deployed into ~/.agents/skills).
+pxpipe-proxy

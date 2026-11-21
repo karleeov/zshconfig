@@ -43,7 +43,7 @@ scripts, `pentest.sh` and the `zsc` router.
 - **Line endings:** `.gitattributes` forces LF repo-wide (CRLF breaks zsh/lua).
   Don't override it per-file.
 - **Packages go in the manifests** (`apt-packages.txt`, `winget-packages.txt`,
-  npm script, or `pentest.sh` for security tooling) — not ad-hoc install
+  `npm-packages.txt`, or `pentest.sh` for security tooling) — not ad-hoc install
   commands. Manifests are hash-guarded: changing one re-triggers a full
   install pass, which is fine (apt/winget skip what's present).
 - **Agent skills** live in `skills/<name>/SKILL.md`, vendored from upstream

@@ -60,6 +60,23 @@ if ! command -v mise >/dev/null 2>&1 && [[ ! -x ~/.local/bin/mise ]]; then
   curl https://mise.run | sh
 fi
 
+# global npm CLI tools (npm-packages.txt) — hash-guarded like apt. Node comes
+# from mise and is provisioned on first shell start; if npm is not resolvable
+# yet, skip WITHOUT writing the marker so the next run picks it up.
+NPM_LIST="$REPO_DIR/npm-packages.txt"
+NPM_MARK="$HOME/.cache/zsc/npm-packages.sha256"
+npm_hash="$(sha256sum "$NPM_LIST" | cut -d' ' -f1)"
+if [[ "$(cat "$NPM_MARK" 2>/dev/null || true)" == "$npm_hash" ]]; then
+  echo "npm packages unchanged since last run — skipping (rm $NPM_MARK to force)"
+elif command -v npm >/dev/null 2>&1 || [[ -x "$HOME/.local/share/mise/shims/npm" ]]; then
+  [[ -d "$HOME/.local/share/mise/shims" ]] && export PATH="$HOME/.local/share/mise/shims:$PATH"
+  grep -vE '^\s*(#|$)' "$NPM_LIST" | xargs npm install -g
+  mkdir -p "$HOME/.cache/zsc"
+  echo "$npm_hash" > "$NPM_MARK"
+else
+  echo "npm not found yet (mise provisions node on first shell start) — npm packages skipped, re-run install.sh afterwards"
+fi
+
 # TPM: tmux plugin manager (tmux.conf plugins install on first tmux start, or prefix+I)
 if [[ ! -d ~/.tmux/plugins/tpm ]]; then
   git clone --depth 1 https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm

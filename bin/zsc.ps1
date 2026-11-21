@@ -13,7 +13,7 @@ $skillsCli = if ($env:SKILLS_CLI_VERSION) { "skills@$($env:SKILLS_CLI_VERSION)" 
 $env:DISABLE_TELEMETRY = '1'
 $env:DO_NOT_TRACK = '1'
 
-$script:winTools = 'nvim', 'lazygit', 'spf', 'fzf', 'starship', 'zoxide', 'eza', 'bat', 'fd', 'rg', 'gh', 'git', 'pwsh', 'delta', 'mise', 'herdr'
+$script:winTools = 'nvim', 'lazygit', 'spf', 'fzf', 'starship', 'zoxide', 'eza', 'bat', 'fd', 'rg', 'gh', 'git', 'pwsh', 'delta', 'mise', 'herdr', 'pxpipe'
 
 function Get-FreshPath {
     $m = [Environment]::GetEnvironmentVariable('Path', 'Machine')
@@ -151,7 +151,7 @@ function Cmd-Doctor {
         default {
             $d = $w.Distributions[0]
             Write-Host ("  distro  {0}" -f $d)
-            $probe = 'for c in zsh tmux nvim fzf zoxide eza bat rg fd starship mise lazygit workmux recon; do command -v $c >/dev/null 2>&1 || echo "MISSING:$c"; done; [ -d ~/.tmux/plugins/tpm ] || echo "MISSING:tpm"; [ -f ~/.config/tmux/tmux.conf ] || echo "MISSING:tmux.conf"; [ -f ~/.agents/skills/chef-knife-roll/SKILL.md ] || echo "MISSING:chef-knife-roll"'
+            $probe = 'for c in zsh tmux nvim fzf zoxide eza bat rg fd starship mise lazygit workmux recon; do command -v $c >/dev/null 2>&1 || echo "MISSING:$c"; done; command -v pxpipe >/dev/null 2>&1 || [ -x ~/.local/share/mise/shims/pxpipe ] || echo "MISSING:pxpipe"; [ -d ~/.tmux/plugins/tpm ] || echo "MISSING:tpm"; [ -f ~/.config/tmux/tmux.conf ] || echo "MISSING:tmux.conf"; [ -f ~/.agents/skills/chef-knife-roll/SKILL.md ] || echo "MISSING:chef-knife-roll"'
             $out = (& wsl.exe -d $d -e bash -lc $probe 2>&1) -replace "`0", ''
             $missing = @($out | Where-Object { $_ -match '^MISSING:' })
             if ($missing) {
