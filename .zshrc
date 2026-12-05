@@ -43,6 +43,9 @@ export PAGER='less'
 export MANPAGER='nvim +Man!'
 export LS_COLORS="di=1;36:ln=1;35:so=1;32:pi=1;33:ex=1;31:bd=1;34:cd=1;34:su=0;41:sg=0;46:tw=0;42:ow=0;43"
 
+# user-installed binaries (pipx/uv tools; deploy.sh links zsc + recon here)
+[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
+
 # Homebrew (guarded — never writes to other rc files)
 if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
   eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
