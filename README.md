@@ -21,7 +21,7 @@ Single source of truth lives here; two scripts push configs into place.
 | `apt-packages.txt` / `winget-packages.txt` | Package manifests — installs are hash-guarded, skip when unchanged |
 | `skills-packages.txt` | Curated agent-skills manifest — repos installed by `zsc skills` into `~/.agents/skills` |
 | `skills/chef-knife-roll/` | Shared cross-agent routing, domain workflows, and scope validator |
-| `knife-roll/` | Dry-runnable CLI profiles, scoped recon wrapper, scope example |
+| `knife-roll/` | Dry-runnable CLI profiles, scoped recon wrapper, single-URL header/CSP check, scope example |
 | `docs/knife-roll.md` | Apply guide, operating model, profiles, hardening roadmap |
 | `docs/agent-arena.md` | Agent bakeoff workflow: Herdr + pi subagents, model pools, daily use |
 | `git/config` | Shared git config (delta pager, aliases, ghq root) → `~/.config/git/config` |
@@ -72,6 +72,7 @@ zsc deploy    configs only
 zsc wsl       from Windows: run install+deploy inside the default distro
 zsc pentest   bug-hunt toolkit in WSL: pdtm + recon suite, massdns, Caido, trivy, OSINT, resolvers/wordlists (docs/pentest.md)
 zsc knife     opt-in CLI profiles; preview with: zsc knife --dry-run all
+zsc webcheck  security-header + CSP check for one URL (docs/pentest.md)
 zsc skills    agent skills: install / check / update / doctor (skills-packages.txt + vendored skills/)
 zsc update    git pull + redeploy + skills update check (no auto-update)
 zsc doctor    health check: tools, WSL state, config drift — run this first
@@ -149,6 +150,7 @@ workmux merge feature-x # merge branch, delete worktree, close window
 zsc pentest            # from Windows or WSL: pdtm + recon suite, massdns, Caido, lists
 recon example.com      # passive discovery only
 recon example.com --active --scope ~/scopes/example.txt  # authorized targets only
+zsc webcheck https://app.example.com/ --scope ~/scopes/example.txt  # security headers + CSP of one URL
 ```
 
 Covers the [Bug Hunter's Methodology](docs/pentest.md) stack: subfinder →

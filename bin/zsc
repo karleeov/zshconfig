@@ -17,6 +17,7 @@ zsc - knife-set setup CLI (WSL side)
   zsc deploy    push configs only
   zsc pentest   bug-hunt toolkit: pdtm suite, massdns, Caido, trivy, OSINT, wordlists
   zsc knife     opt-in CLI profiles; preview with: zsc knife --dry-run all
+  zsc webcheck  security-header + CSP check for one URL: zsc webcheck <url> --scope FILE
   zsc skills    agent skills: install / check / update / doctor
   zsc update    git pull + redeploy + skills update check (no auto-update)
   zsc doctor    health check: tools, TPM, tmux.conf, config drift
@@ -256,6 +257,7 @@ case "$cmd" in
   deploy)  bash "$REPO_DIR/deploy.sh" "$@" ;;
   pentest) bash "$REPO_DIR/pentest.sh" "$@" ;;
   knife)   bash "$REPO_DIR/knife-roll/install.sh" "$@" ;;
+  webcheck) bash "$REPO_DIR/knife-roll/webcheck.sh" "$@" ;;
   skills) skills_cmd "$@" ;;
   update)  git -C "$REPO_DIR" pull --ff-only && bash "$REPO_DIR/deploy.sh" && skills_check ;;
   doctor)  doctor ;;

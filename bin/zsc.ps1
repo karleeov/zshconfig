@@ -74,6 +74,7 @@ zsc - knife-set setup CLI
   zsc wsl       WSL: install.sh + deploy.sh inside the default distro
   zsc pentest   WSL: bug-hunt toolkit (pdtm suite, massdns, Caido, trivy, OSINT, wordlists)
   zsc knife     WSL: opt-in CLI profiles; preview with: zsc knife --dry-run all
+  zsc webcheck  WSL: security-header + CSP check for one URL: zsc webcheck <url> --scope FILE
   zsc skills    agent skills: install / check / update / doctor / schedule
   zsc update    git pull + redeploy + skills update check (no auto-update)
   zsc doctor    health check: tools, WSL, config drift
@@ -203,6 +204,30 @@ function Cmd-Knife {
             $cmd = './knife-roll/install.sh'
             if ($Rest) { $cmd += ' ' + ($Rest -join ' ') }
             $code = Invoke-InWsl $d $cmd
+            if ($code -ne 0) { exit $code }
+        }
+    }
+}
+
+function Cmd-Webcheck {
+    # Args pass through `bash -lc`, so each is single-quoted, with two fixes for WSL:
+    #   - a Windows path (the scope file) becomes /mnt/<drive>/...
+    #   - a leading ~ keeps its slash unquoted, the only form bash expands
+    $quoted = @($Rest | ForEach-Object {
+        $a = [string]$_
+        if ($a -notmatch '^https?://') { $a = $a -replace '\\', '/' }
+        if ($a -match '^([A-Za-z]):/') { $a = '/mnt/' + $Matches[1].ToLower() + $a.Substring(2) }
+        $q = $a -replace "'", "'\''"
+        if ($a.StartsWith('~/')) { "~/'" + $q.Substring(2) + "'" }
+        elseif ($a -eq '~') { '~' }
+        else { "'$q'" }
+    })
+    $w = Get-Wsl
+    switch ($w.State) {
+        'broken' { Show-WslFix; exit 1 }
+        'empty'  { Write-Host 'No WSL distro installed - webcheck is Linux-side.' -ForegroundColor Yellow; exit 1 }
+        default {
+            $code = Invoke-InWsl $w.Distributions[0] ('./knife-roll/webcheck.sh ' + ($quoted -join ' '))
             if ($code -ne 0) { exit $code }
         }
     }
@@ -373,6 +398,7 @@ switch ($Command) {
     'wsl'    { Cmd-Wsl }
     'pentest' { Cmd-Pentest }
     'knife'   { Cmd-Knife }
+    'webcheck' { Cmd-Webcheck }
     'skills'  { Cmd-Skills }
     'update' { Cmd-Update }
     'doctor' { Cmd-Doctor }
