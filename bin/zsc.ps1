@@ -30,14 +30,18 @@ function Resolve-Tool([string]$Name) {
 
 function Get-Wsl {
     # broken WSL can hang or error; probe in a job with a timeout
-    $job = Start-Job { (& wsl.exe -l -q 2>&1 | Out-String) -replace "`0", '' }
+    $job = Start-Job {
+        $out = (& wsl.exe -l -q 2>&1 | Out-String) -replace "`0", ''
+        [pscustomobject]@{ Out = $out; Code = $LASTEXITCODE }   # the exit code is only visible inside the job
+    }
     if (-not (Wait-Job $job -Timeout 20)) {
         Stop-Job $job; Remove-Job $job -Force
         return @{ State = 'broken' ; Distributions = @() }
     }
-    $raw = Receive-Job $job
+    $probe = Receive-Job $job
     Remove-Job $job
-    if (-not $raw -or $LASTEXITCODE -ne 0 -or $raw -match 'Class not registered|REGDB|0x80070') {
+    $raw = $probe.Out
+    if (-not $raw -or $probe.Code -ne 0 -or $raw -match 'Class not registered|REGDB|0x80070') {
         return @{ State = 'broken' ; Distributions = @() }
     }
     $distros = $raw -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }
@@ -56,7 +60,7 @@ function Show-WslFix {
 }
 
 function Invoke-InWsl([string]$Distro, [string]$Command) {
-    & wsl.exe -d $Distro -e bash -lc "cd $wslRepo && $Command"
+    & wsl.exe -d $Distro -e bash -lc "cd $wslRepo && $Command" | Out-Host   # show output; return only the exit code
     return $LASTEXITCODE
 }
 
