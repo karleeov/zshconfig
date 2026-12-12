@@ -27,7 +27,9 @@ Single source of truth lives here; two scripts push configs into place.
 | `git/config` | Shared git config (delta pager, aliases, ghq root) → `~/.config/git/config` |
 | `mise/config.toml` | Global tool versions (node/python/rust/go/ghq) — installed by mise on first shell start |
 | `.github/workflows/gitleaks.yml` | CI: secrets scanning on every push/PR |
-| `pentest.sh` | Run INSIDE WSL — bug-hunt toolkit (pdtm suite, massdns, Caido, trivy, OSINT tools, wordlists) |
+| `pentest.sh` | Run INSIDE WSL — layered bug-hunt toolkit (recon, DAST, SAST/SCA, cloud, RE, MCP runtime; `--with-ad`, `--with-strix`) |
+| `mcp/servers.json` | MCP server definitions — `zsc deploy` registers them with Claude Code + pi |
+| `mcp/security-tools/` | FastMCP stdio server: scope-enforced nmap/nuclei/ffuf/sqlmap + OWASP ZAP REST tools, with unit tests |
 | `skills/` | Vendored agent skills (SKILL.md format) → deployed to `~/.agents/skills` / `%USERPROFILE%\.agents\skills` |
 | `AGENTS.md` | Coding-agent rules for this repo (Claude Code / OpenCode / pi) |
 | `deploy.sh` | Run INSIDE WSL — pushes configs into place |
@@ -70,7 +72,7 @@ zsc setup     full bootstrap (tools + configs; Windows zsc also drives WSL)
 zsc install   packages only
 zsc deploy    configs only
 zsc wsl       from Windows: run install+deploy inside the default distro
-zsc pentest   bug-hunt toolkit in WSL: pdtm + recon suite, massdns, Caido, trivy, OSINT, resolvers/wordlists (docs/pentest.md)
+zsc pentest   layered bug-hunt toolkit in WSL: recon, DAST, SAST/SCA, cloud, RE + MCP runtime (docs/pentest.md)
 zsc knife     opt-in CLI profiles; preview with: zsc knife --dry-run all
 zsc webcheck  security-header + CSP check for one URL (docs/pentest.md)
 zsc skills    agent skills: install / check / update / doctor (skills-packages.txt + vendored skills/)
@@ -156,9 +158,26 @@ zsc webcheck https://app.example.com/ --scope ~/scopes/example.txt  # security h
 Covers the [Bug Hunter's Methodology](docs/pentest.md) stack: subfinder →
 shuffledns/massdns → alterx → dnsx → httpx → naabu → katana → urlfinder →
 nuclei, plus [Caido](https://caido.io) as the proxy and Assetnote/Trickest
-lists under `~/tools`. OSINT via sherlock/maigret/bbot, `trivy` for vuln
-scanning, and optionally the strix AI-pentest agent (`zsc pentest --with-strix`,
-bring your own LLM API key).
+lists under `~/tools`. On top of that the default run installs the DAST layer
+(ffuf, feroxbuster, sqlmap, dalfox, commix, jwt_tool, arjun, newman, OWASP ZAP),
+SAST/SCA (semgrep, trufflehog, gitleaks, osv-scanner, CodeQL, cargo-audit),
+cloud posture (prowler, scoutsuite, checkov, roadrecon, kubescape, kube-bench)
+and RE/mobile (tshark, frida, objection). OSINT via sherlock/maigret/bbot,
+`trivy` for vuln scanning, SecLists under `~/tools`.
+
+Opt-in: the AD / post-exploitation layer (`zsc pentest --with-ad`, authorized
+lab use only) and the strix AI-pentest agent (`zsc pentest --with-strix`,
+installed as `strix-agent`; bring your own LLM API key).
+
+## MCP servers (Claude Code + pi)
+
+`mcp/servers.json` is the source of truth; `./deploy.ps1` registers it through
+the `claude mcp add -s user` and `pi mcp add` CLIs (never by hand-editing
+`~/.claude.json` or `~/.pi/agent/mcp.json`). `security-tools` runs inside WSL
+and exposes scope-enforced nmap/nuclei/ffuf/sqlmap plus OWASP ZAP REST tools —
+every target-bearing tool requires a scope file and refuses out-of-scope
+targets before anything runs. No model is configured anywhere: each agent uses
+its own. See [docs/pentest.md](docs/pentest.md#mcp-layer-claude-code--pi).
 
 ## Agent skills
 

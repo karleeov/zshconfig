@@ -1,0 +1,23 @@
+{
+  "comment": "MCP servers registered by deploy.ps1 (Claude Code + pi). security-tools runs inside WSL so the scanners, ZAP and scope_check.py are all Linux-side; it sets PATH itself, so no shell quoting is needed. Placeholders are substituted at deploy time.",
+  "servers": [
+    {
+      "name": "playwright",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp"],
+      "description": "Headless/headed Chromium for SPA crawling, auth flows and DOM inspection",
+      "claude": false,
+      "note": "Claude Code already ships a playwright MCP plugin server; a second one would duplicate its tools"
+    },
+    {
+      "name": "security-tools",
+      "command": "wsl.exe",
+      "args": [
+        "-e",
+        "{{WSL_HOME}}/.local/share/zsc/mcp-venv/bin/python",
+        "{{REPO_WSL}}/mcp/security-tools/server.py"
+      ],
+      "description": "Scoped nmap / nuclei / ffuf / sqlmap + OWASP ZAP REST tools (scope file required)"
+    }
+  ]
+}

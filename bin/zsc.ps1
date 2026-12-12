@@ -72,7 +72,8 @@ zsc - knife-set setup CLI
   zsc install   Windows: winget tool set only
   zsc deploy    Windows: push configs only
   zsc wsl       WSL: install.sh + deploy.sh inside the default distro
-  zsc pentest   WSL: bug-hunt toolkit (pdtm suite, massdns, Caido, trivy, OSINT, wordlists)
+  zsc pentest   WSL: bug-hunt toolkit - recon, DAST, SAST/SCA, cloud, RE + MCP runtime
+                (opt-in: --with-ad, --with-strix)
   zsc knife     WSL: opt-in CLI profiles; preview with: zsc knife --dry-run all
   zsc webcheck  WSL: security-header + CSP check for one URL: zsc webcheck <url> --scope FILE
   zsc skills    agent skills: install / check / update / doctor / schedule
@@ -167,11 +168,36 @@ function Cmd-Doctor {
         }
     }
 
+    Write-Host '== MCP servers =='
+    $mcpCfg = Join-Path $repo 'mcp\servers.json'
+    if (Test-Path $mcpCfg) {
+        $mcpServers = (Get-Content $mcpCfg -Raw | ConvertFrom-Json).servers
+        $claudeJson = Join-Path $env:USERPROFILE '.claude.json'
+        $claudeMcp = $null
+        if (Test-Path $claudeJson) { try { $claudeMcp = (Get-Content $claudeJson -Raw | ConvertFrom-Json).mcpServers } catch { $claudeMcp = $null } }
+        $piJson = Join-Path $env:USERPROFILE '.pi\agent\mcp.json'
+        $piMcp = $null
+        if (Test-Path $piJson) { try { $piMcp = (Get-Content $piJson -Raw | ConvertFrom-Json).mcpServers } catch { $piMcp = $null } }
+        foreach ($s in $mcpServers) {
+            $skipClaude = ($s.PSObject.Properties.Name -contains 'claude') -and -not $s.claude
+            if (-not $skipClaude) {
+                if ($claudeMcp -and $claudeMcp.PSObject.Properties[$s.name]) { Write-Host ("  ok      claude: {0}" -f $s.name) }
+                else { Write-Host ("  absent  claude: {0}   -> zsc deploy" -f $s.name) -ForegroundColor Yellow; $fail++ }
+            }
+            if ($piMcp -and $piMcp.PSObject.Properties[$s.name]) { Write-Host ("  ok      pi: {0}" -f $s.name) }
+            else { Write-Host ("  absent  pi: {0}   -> zsc deploy" -f $s.name) -ForegroundColor Yellow; $fail++ }
+        }
+    }
+
     if ($fail) { Write-Host "`n$fail issue(s). Fix with: zsc install / zsc deploy / zsc wsl" -ForegroundColor Yellow; exit 1 }
     Write-Host "`nall green." -ForegroundColor Green
 }
 
 function Cmd-Pentest {
+    $allowed = @('--skip-caido', '--skip-wordlists', '--skip-massdns', '--with-strix', '--with-ad')
+    foreach ($arg in @($Rest)) {
+        if ($allowed -notcontains $arg) { throw "invalid zsc pentest argument: $arg" }
+    }
     $w = Get-Wsl
     switch ($w.State) {
         'broken' { Show-WslFix; exit 1 }
