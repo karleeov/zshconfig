@@ -1,5 +1,5 @@
 {
-  "comment": "MCP servers registered by deploy.ps1 (Claude Code + pi). security-tools runs inside WSL so the scanners, ZAP and scope_check.py are all Linux-side; it sets PATH itself, so no shell quoting is needed. Placeholders are substituted at deploy time.",
+  "comment": "MCP servers registered by deploy.ps1 / zsc mcp register (Claude Code + pi). security-tools runs inside WSL via the fastmcp venv, and the server sets PATH itself. wsl.exe needs no flags (default distro), and the args deliberately contain no leading dashes: the Claude Code CLI parses options even after `--`, so `-e` was swallowed as its own --env flag.",
   "servers": [
     {
       "name": "playwright",
@@ -13,7 +13,6 @@
       "name": "security-tools",
       "command": "wsl.exe",
       "args": [
-        "-e",
         "{{WSL_HOME}}/.local/share/zsc/mcp-venv/bin/python",
         "{{REPO_WSL}}/mcp/security-tools/server.py"
       ],

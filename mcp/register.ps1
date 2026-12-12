@@ -55,12 +55,13 @@ function Register-McpServers {
                 if ($existing -and $current -eq $desired) {
                     Write-Host "  ok      claude: $($s.name) (already registered)"
                 } else {
-                    try {
-                        if ($existing) { & $claude.Source mcp remove -s user $s.name 2>$null | Out-Null }
-                        & $claude.Source mcp add -s user $s.name -- $s.command @mcpArgs
+                    if ($existing) { & $claude.Source mcp remove -s user $s.name 2>$null | Out-Null }
+                    & $claude.Source mcp add -s user $s.name -- $s.command @mcpArgs
+                    if ($LASTEXITCODE -eq 0) {
                         Write-Host "  registered claude: $($s.name)"
-                    } catch {
-                        Write-Host "  WARN    claude: $($s.name) - $($_.Exception.Message)" -ForegroundColor Yellow
+                    } else {
+                        Write-Host "  WARN    claude: $($s.name) registration failed - run manually:" -ForegroundColor Yellow
+                        Write-Host "          claude mcp add -s user $($s.name) -- $($s.command) $($mcpArgs -join ' ')"
                     }
                 }
             }
@@ -69,11 +70,12 @@ function Register-McpServers {
         }
 
         if ($pi) {
-            try {
-                & $pi.Source mcp add $s.name --description $s.description -- $s.command @mcpArgs
+            & $pi.Source mcp add $s.name --description $s.description -- $s.command @mcpArgs
+            if ($LASTEXITCODE -eq 0) {
                 Write-Host "  registered pi: $($s.name)"
-            } catch {
-                Write-Host "  WARN    pi: $($s.name) - $($_.Exception.Message)" -ForegroundColor Yellow
+            } else {
+                Write-Host "  WARN    pi: $($s.name) registration failed - run manually:" -ForegroundColor Yellow
+                Write-Host "          pi mcp add $($s.name) -- $($s.command) $($mcpArgs -join ' ')"
             }
         } else {
             Write-Host "  manual  pi: pi mcp add $($s.name) -- $($s.command) $($mcpArgs -join ' ')"
