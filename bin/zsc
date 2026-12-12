@@ -17,6 +17,8 @@ zsc - knife-set setup CLI (WSL side)
   zsc deploy    push configs only
   zsc pentest   bug-hunt toolkit: recon, DAST, SAST/SCA, cloud, RE + MCP runtime
                  (opt-in: --with-ad, --with-strix)
+  zsc sec       scoped scanners from the CLI: zsc sec nmap <host> --scope FILE
+  zsc mcp       MCP servers (Windows side): zsc mcp status | register
   zsc knife     opt-in CLI profiles; preview with: zsc knife --dry-run all
   zsc webcheck  security-header + CSP check for one URL: zsc webcheck <url> --scope FILE
   zsc skills    agent skills: install / check / update / doctor
@@ -271,6 +273,10 @@ case "$cmd" in
   install) bash "$REPO_DIR/install.sh" "$@" ;;
   deploy)  bash "$REPO_DIR/deploy.sh" "$@" ;;
   pentest) bash "$REPO_DIR/pentest.sh" "$@" ;;
+  sec)     sec_py="$HOME/.local/share/zsc/mcp-venv/bin/python"
+           [[ -x $sec_py ]] || sec_py=python3
+           exec "$sec_py" "$REPO_DIR/mcp/security-tools/server.py" cli "$@" ;;
+  mcp)     echo "MCP servers are registered on the Windows side (Claude Code + pi): run 'zsc mcp' in PowerShell" ;;
   knife)   bash "$REPO_DIR/knife-roll/install.sh" "$@" ;;
   webcheck) bash "$REPO_DIR/knife-roll/webcheck.sh" "$@" ;;
   skills) skills_cmd "$@" ;;

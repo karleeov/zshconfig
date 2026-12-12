@@ -9,6 +9,8 @@ ZAP client are patched, so a refusal must happen before either is called.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -133,6 +135,62 @@ class ZapTests(unittest.TestCase):
         with mock.patch.object(server, "_zap", return_value="{}") as zap:
             server.zap_status()
         self.assertEqual(zap.call_args[0][0], "/JSON/core/view/version/")
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.scope = Path(tmp.name) / "scope.txt"
+        self.scope.write_text(SCOPE, encoding="utf-8")
+
+    def test_nmap_dispatches_and_returns_zero(self):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(server, "_run", return_value=(0, "out", "")) as run, \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = server.cli(["nmap", "app.example.com", "--scope", str(self.scope)])
+        self.assertEqual(code, 0)
+        self.assertIn("app.example.com", run.call_args[0][0])
+        self.assertIn("exit=0", out.getvalue())
+
+    def test_ports_flag_reaches_the_tool(self):
+        with mock.patch.object(server, "_run", return_value=(0, "", "")) as run, \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            server.cli(["nmap", "app.example.com", "--scope", str(self.scope), "--ports", "80,443"])
+        self.assertIn("80,443", run.call_args[0][0])
+
+    def test_out_of_scope_returns_two(self):
+        err = io.StringIO()
+        with mock.patch.object(server, "_run", side_effect=AssertionError("must not run")), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = server.cli(["nmap", "evil.test", "--scope", str(self.scope)])
+        self.assertEqual(code, 2)
+        self.assertIn("refused", err.getvalue())
+
+    def test_tool_failure_returns_three(self):
+        with mock.patch.object(server, "_run", side_effect=server.ToolFailure("nmap is not installed")), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = server.cli(["nmap", "app.example.com", "--scope", str(self.scope)])
+        self.assertEqual(code, 3)
+
+    def test_zap_status_needs_no_scope(self):
+        with mock.patch.object(server, "_zap", return_value="{}"), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = server.cli(["zap-status"])
+        self.assertEqual(code, 0)
+
+    def test_zap_active_scan_requires_scope(self):
+        with mock.patch.object(server, "_zap", side_effect=AssertionError("must not call ZAP")), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                server.cli(["zap-active-scan", "https://app.example.com"])
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_unknown_tool_is_rejected(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                server.cli(["hydra", "app.example.com", "--scope", str(self.scope)])
+        self.assertEqual(ctx.exception.code, 2)
 
 
 class RegistrationTests(unittest.TestCase):

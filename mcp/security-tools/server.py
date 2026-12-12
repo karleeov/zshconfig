@@ -12,6 +12,7 @@ venv that `zsc pentest` creates (~/.local/share/zsc/mcp-venv).
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import os
 import re
@@ -201,7 +202,7 @@ TOOLS = [
 
 try:
     from fastmcp import FastMCP
-except ImportError:  # the unit tests and `--help` style checks run without the MCP runtime
+except ImportError:  # the unit tests and CLI mode run without the MCP runtime
     FastMCP = None
 
 
@@ -214,7 +215,74 @@ def build_server():
     return mcp
 
 
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="zsc sec",
+        description="Scoped security tools — the same guardrails as the MCP server.",
+    )
+    sub = parser.add_subparsers(dest="tool", required=True)
+
+    def target_tool(name: str, help_text: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("target")
+        p.add_argument("--scope", required=True, help="scope file covering the target")
+        return p
+
+    p = target_tool("nmap", "service/version scan of one host")
+    p.add_argument("--ports", default="top-100", help="'top-N' or '80,443,8000-8100'")
+    p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+
+    p = target_tool("nuclei", "template scan of one URL at a conservative rate")
+    p.add_argument("--severity", default="medium,high,critical")
+    p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+
+    p = target_tool("ffuf", "directory/endpoint fuzzing of one URL at 20 req/s")
+    p.add_argument("--wordlist", default="")
+    p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+
+    p = target_tool("sqlmap", "non-interactive SQL injection check (level 1, risk 1)")
+    p.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT)
+
+    sub.add_parser("zap-status", help="ZAP version and reachability (no target, no scope)")
+    target_tool("zap-spider", "start a ZAP spider crawl of one URL")
+    target_tool("zap-active-scan", "start a ZAP active scan of one URL")
+    target_tool("zap-alerts", "read ZAP alerts for one base URL")
+    return parser
+
+
+def cli(argv: list[str]) -> int:
+    """CLI entry: `server.py cli <tool> ...`. Exit 0 ok, 2 refused, 3 tool failure."""
+    args = build_parser().parse_args(argv)
+    try:
+        if args.tool == "nmap":
+            out = nmap_scan(args.target, args.scope, ports=args.ports, timeout=args.timeout)
+        elif args.tool == "nuclei":
+            out = nuclei_scan(args.target, args.scope, severity=args.severity, timeout=args.timeout)
+        elif args.tool == "ffuf":
+            out = ffuf_fuzz(args.target, args.scope, wordlist=args.wordlist, timeout=args.timeout)
+        elif args.tool == "sqlmap":
+            out = sqlmap_scan(args.target, args.scope, timeout=args.timeout)
+        elif args.tool == "zap-status":
+            out = zap_status()
+        elif args.tool == "zap-spider":
+            out = zap_spider(args.target, args.scope)
+        elif args.tool == "zap-active-scan":
+            out = zap_active_scan(args.target, args.scope)
+        else:
+            out = zap_alerts(args.target, args.scope)
+    except Refused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    except ToolFailure as exc:
+        print(f"tool failure: {exc}", file=sys.stderr)
+        return 3
+    print(out)
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "cli":
+        return cli(sys.argv[2:])
     build_server().run()
     return 0
 

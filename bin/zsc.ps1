@@ -74,6 +74,8 @@ zsc - knife-set setup CLI
   zsc wsl       WSL: install.sh + deploy.sh inside the default distro
   zsc pentest   WSL: bug-hunt toolkit - recon, DAST, SAST/SCA, cloud, RE + MCP runtime
                 (opt-in: --with-ad, --with-strix)
+  zsc sec       WSL: scoped scanners from the CLI: zsc sec nmap <host> --scope FILE
+  zsc mcp       MCP servers (Claude Code + pi): status / register
   zsc knife     WSL: opt-in CLI profiles; preview with: zsc knife --dry-run all
   zsc webcheck  WSL: security-header + CSP check for one URL: zsc webcheck <url> --scope FILE
   zsc skills    agent skills: install / check / update / doctor / schedule
@@ -417,12 +419,108 @@ function Cmd-Skills {
     }
 }
 
+function Fail([string]$Message) {
+    Write-Host $Message -ForegroundColor Yellow
+    exit 2
+}
+
+function Cmd-Sec {
+    # Runs the WSL-side scoped scanners. Arguments are allowlisted and the command is
+    # exec'd without a shell, so nothing reaches a shell interpreter.
+    $tools = @('nmap', 'nuclei', 'ffuf', 'sqlmap', 'zap-status', 'zap-spider', 'zap-active-scan', 'zap-alerts')
+    $valueFlags = @('--scope', '--ports', '--severity', '--wordlist', '--timeout')
+    $needsTarget = @('nmap', 'nuclei', 'ffuf', 'sqlmap', 'zap-spider', 'zap-active-scan', 'zap-alerts')
+
+    $rest = @($Rest)
+    if ($rest.Count -eq 0 -or $tools -notcontains $rest[0]) {
+        Write-Host 'usage: zsc sec <tool> [target] --scope FILE [options]' -ForegroundColor Yellow
+        Write-Host ('  tools:   ' + ($tools -join ', '))
+        Write-Host '  options: --ports --severity --wordlist --timeout'
+        exit 2
+    }
+    $tool = $rest[0]
+    $secArgs = @()
+    $positional = 0
+    for ($i = 1; $i -lt $rest.Count; $i++) {
+        $a = $rest[$i]
+        if ($valueFlags -contains $a) {
+            if ($i + 1 -ge $rest.Count) { Fail "missing value for $a" }
+            $secArgs += $a
+            $secArgs += $rest[$i + 1]
+            $i++
+        }
+        elseif ($a.StartsWith('--')) {
+            Fail "invalid zsc sec option: $a"
+        }
+        else {
+            $positional++
+            if ($positional -gt 1) { Fail 'only one target is supported' }
+            if ($needsTarget -notcontains $tool) { Fail "$tool takes no target" }
+            if ($a -notmatch '^[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$') { Fail "unsafe target: $a" }
+            $secArgs += $a
+        }
+    }
+    if ($needsTarget -contains $tool -and $positional -eq 0) { Fail "$tool needs a target" }
+
+    $w = Get-Wsl
+    switch ($w.State) {
+        'broken' { Show-WslFix; exit 1 }
+        'empty'  { Write-Host 'No WSL distro installed - the scanners are Linux-side.' -ForegroundColor Yellow; exit 1 }
+        default {
+            $d = $w.Distributions[0]
+            $wslHome = (& wsl.exe -d $d -e bash -lc 'printf %s "$HOME"' 2>$null | Select-Object -First 1)
+            if (-not $wslHome) { Write-Host 'could not resolve the WSL home directory' -ForegroundColor Yellow; exit 1 }
+            # ~ does not expand without a shell, so expand it here
+            $secArgs = @($secArgs | ForEach-Object { if ($_.StartsWith('~')) { $wslHome + $_.Substring(1) } else { $_ } })
+            $venvPy = "$wslHome/.local/share/zsc/mcp-venv/bin/python"
+            & wsl.exe -d $d -e test -x $venvPy 2>$null | Out-Null
+            $python = if ($LASTEXITCODE -eq 0) { $venvPy } else { 'python3' }
+            & wsl.exe -d $d -e $python "$wslRepo/mcp/security-tools/server.py" cli $tool @secArgs
+            exit $LASTEXITCODE
+        }
+    }
+}
+
+function Show-McpStatus {
+    $cfgPath = Join-Path $repo 'mcp\servers.json'
+    if (-not (Test-Path $cfgPath)) { Write-Host "missing $cfgPath" -ForegroundColor Yellow; exit 1 }
+    $servers = (Get-Content $cfgPath -Raw | ConvertFrom-Json).servers
+    $claudeMcp = $null
+    $claudeJson = Join-Path $env:USERPROFILE '.claude.json'
+    if (Test-Path $claudeJson) { try { $claudeMcp = (Get-Content $claudeJson -Raw | ConvertFrom-Json).mcpServers } catch { $claudeMcp = $null } }
+    $piMcp = $null
+    $piJson = Join-Path $env:USERPROFILE '.pi\agent\mcp.json'
+    if (Test-Path $piJson) { try { $piMcp = (Get-Content $piJson -Raw | ConvertFrom-Json).mcpServers } catch { $piMcp = $null } }
+
+    Write-Host '== mcp/servers.json =='
+    foreach ($s in $servers) {
+        $skipClaude = ($s.PSObject.Properties.Name -contains 'claude') -and -not $s.claude
+        $claudeState = if ($skipClaude) { 'skipped' } elseif ($claudeMcp -and $claudeMcp.PSObject.Properties[$s.name]) { 'registered' } else { 'absent' }
+        $piState = if ($piMcp -and $piMcp.PSObject.Properties[$s.name]) { 'registered' } else { 'absent' }
+        Write-Host ("  {0,-16} claude: {1,-11} pi: {2}" -f $s.name, $claudeState, $piState)
+        Write-Host ("    {0}" -f $s.description)
+    }
+    Write-Host ''
+    Write-Host 'register missing servers: zsc mcp register'
+}
+
+function Cmd-Mcp {
+    $sub = if ($Rest) { [string]@($Rest)[0] } else { 'status' }
+    switch ($sub) {
+        'status'   { Show-McpStatus }
+        'register' { & (Join-Path $repo 'mcp\register.ps1') -Repo $repo }
+        default    { Write-Host 'usage: zsc mcp <status|register>'; exit 2 }
+    }
+}
+
 switch ($Command) {
     'setup'  { Cmd-Setup }
     'install' { Cmd-Install }
     'deploy' { Cmd-Deploy }
     'wsl'    { Cmd-Wsl }
     'pentest' { Cmd-Pentest }
+    'sec'    { Cmd-Sec }
+    'mcp'    { Cmd-Mcp }
     'knife'   { Cmd-Knife }
     'webcheck' { Cmd-Webcheck }
     'skills'  { Cmd-Skills }

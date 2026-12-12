@@ -28,8 +28,9 @@ Single source of truth lives here; two scripts push configs into place.
 | `mise/config.toml` | Global tool versions (node/python/rust/go/ghq) — installed by mise on first shell start |
 | `.github/workflows/gitleaks.yml` | CI: secrets scanning on every push/PR |
 | `pentest.sh` | Run INSIDE WSL — layered bug-hunt toolkit (recon, DAST, SAST/SCA, cloud, RE, MCP runtime; `--with-ad`, `--with-strix`) |
-| `mcp/servers.json` | MCP server definitions — `zsc deploy` registers them with Claude Code + pi |
-| `mcp/security-tools/` | FastMCP stdio server: scope-enforced nmap/nuclei/ffuf/sqlmap + OWASP ZAP REST tools, with unit tests |
+| `mcp/servers.json` | MCP server definitions — `zsc deploy` / `zsc mcp register` register them with Claude Code + pi |
+| `mcp/register.ps1` | Shared MCP registration step (used by `deploy.ps1` and `zsc mcp register`) |
+| `mcp/security-tools/` | FastMCP stdio server: scope-enforced nmap/nuclei/ffuf/sqlmap + OWASP ZAP REST tools, with unit tests; also the `zsc sec` CLI |
 | `skills/` | Vendored agent skills (SKILL.md format) → deployed to `~/.agents/skills` / `%USERPROFILE%\.agents\skills` |
 | `AGENTS.md` | Coding-agent rules for this repo (Claude Code / OpenCode / pi) |
 | `deploy.sh` | Run INSIDE WSL — pushes configs into place |
@@ -73,6 +74,8 @@ zsc install   packages only
 zsc deploy    configs only
 zsc wsl       from Windows: run install+deploy inside the default distro
 zsc pentest   layered bug-hunt toolkit in WSL: recon, DAST, SAST/SCA, cloud, RE + MCP runtime (docs/pentest.md)
+zsc sec       scoped scanners from the CLI (WSL or bridged from Windows): zsc sec nmap <host> --scope FILE
+zsc mcp       MCP servers (Claude Code + pi): status / register
 zsc knife     opt-in CLI profiles; preview with: zsc knife --dry-run all
 zsc webcheck  security-header + CSP check for one URL (docs/pentest.md)
 zsc skills    agent skills: install / check / update / doctor (skills-packages.txt + vendored skills/)
